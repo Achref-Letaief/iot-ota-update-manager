@@ -6,7 +6,7 @@ An Over-The-Air (OTA) firmware update system for a fleet of simulated IoT device
 A Linux server hosts firmware binaries and a JSON manifest. Each device checks the manifest, downloads a new firmware only if one is available, **verifies its SHA256 integrity**, and installs it or rejects it. The state of the whole fleet is tracked in a CSV file.
 
 > University mini-project (Linux/IoT, 2nd year, IEE4), Subject 14.
-> Authors: **Achref Letaief** (server side) and **[PARTNER NAME]** (client side).
+> Authors: **Achref Letaief** (server side) and **Issra Oueriemmi** (client side).
 
 ---
 
@@ -151,15 +151,35 @@ The address can change after a reboot. Check it before each test session.
 
 ## Client side
 
-> To be completed by **[PARTNER NAME]**.
+`client/client_ota.sh` simulates an IoT device. Full documentation, test evidence and the systemd units are in [`client/README.md`](client/README.md).
 
-`client_ota.sh` (usage example):
-```bash
-DEVICE_ID=device01 SERVER_IP=<SERVER_IP> ./client/client_ota.sh
-```
-Expected behavior: read the manifest, compare it with the local version, download to a temporary folder, verify SHA256, install or delete the file, append a line to the fleet CSV, and return the correct exit code.
+### How it works
 
----
+1. Reads `manifest.json` with `curl` and parses it with `jq`.
+2. Compares the server version with `/var/iot/<device_id>/version.txt` (`sort -V`).
+3. Downloads the firmware into a temporary folder if it is newer.
+4. Verifies the SHA256 with `sha256sum`: a corrupted file is deleted and never installed.
+5. Installs it (atomic `mv`), keeping the previous firmware for rollback.
+6. Appends one line to `/var/iot/fleet_status.csv` (protected by `flock`, so several devices can run at the same time).
+
+### Usage
+
+    ./client/client_ota.sh -s http://<SERVER_IP> device01
+    SERVER_URL=http://<SERVER_IP> DEVICE_ID=device02 ./client/client_ota.sh
+
+Several devices are simulated with the `DEVICE_ID` parameter (one folder per device in `/var/iot/`).
+
+### Extra features
+
+- **Rollback:** the previous firmware is kept (`previous.bin`) and restored if the new one fails its boot check (`OTA_SIMULATE_BOOT_FAIL=1` simulates a failure for the demo). The contract has no dedicated status, so a rollback is reported as `HASH_MISMATCH` with exit code 2.
+- **Scheduling:** a systemd template timer (`client/systemd/ota-client@.timer`), one instance per device.
+- **Safety checks:** the manifest is validated (version format, 64-hex hash, file name without `/`), network timeouts are set, and the temporary folder is always cleaned up.
+
+### Tests
+
+    ./client/tests/test_client.sh
+
+19 automatic checks: new version, already up to date, corrupted firmware, missing file, server down, rollback, and 4 devices in parallel. Screenshots are in [`client/captures/`](client/captures/).
 
 ## Test scenarios
 
@@ -197,4 +217,4 @@ Add them in `docs/` and link them here.
 ## Authors
 
 - **Achref Letaief**: server side (Nginx, `publish.sh`, logrotate, network)
-- **[PARTNER NAME]**: client side (`client_ota.sh`, fleet CSV, scheduling)
+- **Issra Oueriemmi**: client side (`client_ota.sh`, fleet CSV, scheduling)
