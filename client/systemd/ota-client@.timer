@@ -1,0 +1,10 @@
+[Unit]
+Description=Verification OTA periodique pour %i
+
+[Timer]
+OnActiveSec=10s
+OnUnitActiveSec=1min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

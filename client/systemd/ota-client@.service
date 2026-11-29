@@ -1,0 +1,12 @@
+# Unité modèle : %i est le DEVICE_ID (ex. ota-client@device01.service)
+[Unit]
+Description=Client OTA simule pour %i
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=isuser
+EnvironmentFile=-/etc/default/ota-client
+ExecStart=/usr/local/bin/client_ota.sh -d %i
+SuccessExitStatus=1 2
